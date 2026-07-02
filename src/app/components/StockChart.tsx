@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -14,16 +14,8 @@ import {
 } from "@mui/material";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import TrendingDownIcon from "@mui/icons-material/TrendingDown";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-} from "recharts";
+import ShowChartIcon from "@mui/icons-material/ShowChart";
+import CandlestickChartIcon from "@mui/icons-material/CandlestickChart";
 
 interface StockDataPoint {
   date: string;
@@ -45,6 +37,8 @@ interface StockInfo {
   error?: string;
 }
 
+type ChartType = "line" | "candlestick";
+
 const PERIODS = [
   { value: "1mo", label: "1M" },
   { value: "3mo", label: "3M" },
@@ -61,59 +55,20 @@ function formatCurrency(value: number, currency: string = "USD") {
   }).format(value);
 }
 
-function formatVolume(value: number) {
-  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return value.toString();
-}
-
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload: StockDataPoint }>;
-  label?: string;
-  currency?: string;
-}
-
-function CustomTooltip({ active, payload, currency = "USD" }: CustomTooltipProps) {
-  if (!active || !payload || !payload.length) return null;
-  const d = payload[0].payload;
-  return (
-    <Box
-      sx={{
-        background: "rgba(18, 24, 41, 0.95)",
-        border: "1px solid rgba(108, 99, 255, 0.3)",
-        borderRadius: 2,
-        p: 1.5,
-        backdropFilter: "blur(10px)",
-      }}
-    >
-      <Typography variant="caption" sx={{ color: "#9AA0A6" }}>
-        {d.date}
-      </Typography>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        Close: {formatCurrency(d.close, currency)}
-      </Typography>
-      <Typography variant="caption" sx={{ color: "#9AA0A6" }}>
-        O: {formatCurrency(d.open, currency)} &nbsp; H:{" "}
-        {formatCurrency(d.high, currency)} &nbsp; L:{" "}
-        {formatCurrency(d.low, currency)}
-      </Typography>
-      <br />
-      <Typography variant="caption" sx={{ color: "#9AA0A6" }}>
-        Vol: {formatVolume(d.volume)}
-      </Typography>
-    </Box>
-  );
-}
-
 export default function StockChart({ symbol }: { symbol: string }) {
   const [stockInfo, setStockInfo] = useState<StockInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState("1mo");
+  const [chartType, setChartType] = useState<ChartType>("line");
 
+  const chartContainerRef = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const chartInstanceRef = useRef<any>(null);
+
+  // Fetch data
   useEffect(() => {
+    let cancelled = false;
     const fetchStock = async () => {
       setLoading(true);
       setError(null);
@@ -122,6 +77,7 @@ export default function StockChart({ symbol }: { symbol: string }) {
           `/api/stock?symbol=${encodeURIComponent(symbol)}&period=${period}`
         );
         const result = await res.json();
+        if (cancelled) return;
         if (result.error) {
           setError(result.error);
           setStockInfo(null);
@@ -129,18 +85,167 @@ export default function StockChart({ symbol }: { symbol: string }) {
           setStockInfo(result);
         }
       } catch (err) {
+        if (cancelled) return;
         console.error("Failed to fetch stock data", err);
         setError("Failed to fetch stock data. Please try again.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchStock();
+    return () => { cancelled = true; };
   }, [symbol, period]);
+
+  // Build / rebuild chart when data or chartType changes
+  useEffect(() => {
+    if (!chartContainerRef.current || !stockInfo || stockInfo.data.length === 0) return;
+
+    // Dynamically import to avoid SSR issues
+    let disposed = false;
+
+    const buildChart = async () => {
+      const { createChart, ColorType, CandlestickSeries, AreaSeries, HistogramSeries } = await import("lightweight-charts");
+
+      if (disposed || !chartContainerRef.current) return;
+
+      // Dispose old chart
+      if (chartInstanceRef.current) {
+        try { chartInstanceRef.current.remove(); } catch { /* already removed */ }
+        chartInstanceRef.current = null;
+      }
+
+      // Clear any leftover DOM elements (React strict mode can leave orphans)
+      const container = chartContainerRef.current;
+      const isPos = stockInfo.change >= 0;
+      const accent = isPos ? "#00E676" : "#FF5252";
+      container.innerHTML = "";
+
+      const chart = createChart(container, {
+        layout: {
+          background: { type: ColorType.Solid, color: "#121829" },
+          textColor: "#9AA0A6",
+          fontFamily: '"Inter", "Roboto", sans-serif',
+          fontSize: 11,
+        },
+        grid: {
+          vertLines: { color: "rgba(255,255,255,0.04)" },
+          horzLines: { color: "rgba(255,255,255,0.04)" },
+        },
+        width: container.clientWidth,
+        height: 400,
+        crosshair: {
+          vertLine: {
+            color: "rgba(108, 99, 255, 0.4)",
+            labelBackgroundColor: "#6C63FF",
+          },
+          horzLine: {
+            color: "rgba(108, 99, 255, 0.4)",
+            labelBackgroundColor: "#6C63FF",
+          },
+        },
+        rightPriceScale: {
+          borderColor: "rgba(255,255,255,0.08)",
+        },
+        timeScale: {
+          borderColor: "rgba(255,255,255,0.08)",
+          timeVisible: false,
+        },
+      });
+
+      chartInstanceRef.current = chart;
+
+      // Main series
+      if (chartType === "candlestick") {
+        const series = chart.addSeries(CandlestickSeries, {
+          upColor: "#00E676",
+          downColor: "#FF5252",
+          borderUpColor: "#00E676",
+          borderDownColor: "#FF5252",
+          wickUpColor: "#00E676",
+          wickDownColor: "#FF5252",
+        });
+        series.setData(
+          stockInfo.data.map((d) => ({
+            time: d.date,
+            open: d.open,
+            high: d.high,
+            low: d.low,
+            close: d.close,
+          }))
+        );
+      } else {
+        const series = chart.addSeries(AreaSeries, {
+          lineColor: accent,
+          lineWidth: 2,
+          topColor: isPos
+            ? "rgba(0, 230, 118, 0.25)"
+            : "rgba(255, 82, 82, 0.25)",
+          bottomColor: "rgba(0, 0, 0, 0)",
+          crosshairMarkerRadius: 5,
+          crosshairMarkerBorderColor: "#121829",
+          crosshairMarkerBorderWidth: 2,
+          crosshairMarkerBackgroundColor: accent,
+        });
+        series.setData(
+          stockInfo.data.map((d) => ({
+            time: d.date,
+            value: d.close,
+          }))
+        );
+      }
+
+      // Volume histogram
+      const volumeSeries = chart.addSeries(HistogramSeries, {
+        priceFormat: { type: "volume" },
+        priceScaleId: "volume",
+      });
+      chart.priceScale("volume").applyOptions({
+        scaleMargins: { top: 0.85, bottom: 0 },
+      });
+      volumeSeries.setData(
+        stockInfo.data.map((d) => ({
+          time: d.date,
+          value: d.volume,
+          color:
+            d.close >= d.open
+              ? "rgba(0, 230, 118, 0.2)"
+              : "rgba(255, 82, 82, 0.2)",
+        }))
+      );
+
+      chart.timeScale().fitContent();
+
+      // Resize observer
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          chart.applyOptions({ width: entry.contentRect.width });
+        }
+      });
+      ro.observe(container);
+
+      // Store cleanup references
+      chartInstanceRef.current = chart;
+      chartInstanceRef.current._ro = ro;
+    };
+
+    buildChart();
+
+    return () => {
+      disposed = true;
+      if (chartInstanceRef.current) {
+        if (chartInstanceRef.current._ro) {
+          chartInstanceRef.current._ro.disconnect();
+        }
+        chartInstanceRef.current.remove();
+        chartInstanceRef.current = null;
+      }
+    };
+  // stockInfo reference changes on each fetch, so we key on symbol+period+chartType
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockInfo, chartType]);
 
   const isPositive = stockInfo ? stockInfo.change >= 0 : true;
   const accentColor = isPositive ? "#00E676" : "#FF5252";
-  const gradientId = `gradient-${symbol.replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
     <Card
@@ -149,7 +254,7 @@ export default function StockChart({ symbol }: { symbol: string }) {
           "linear-gradient(135deg, rgba(18,24,41,0.9) 0%, rgba(11,14,23,0.95) 100%)",
         border: "1px solid rgba(255,255,255,0.06)",
         borderRadius: 3,
-        overflow: "visible",
+        overflow: "hidden",
       }}
     >
       <CardContent sx={{ p: { xs: 2, md: 3 } }}>
@@ -223,19 +328,39 @@ export default function StockChart({ symbol }: { symbol: string }) {
             ) : null}
           </Box>
 
-          {/* Period Selector */}
-          <ToggleButtonGroup
-            value={period}
-            exclusive
-            onChange={(_, val) => val && setPeriod(val)}
-            size="small"
-          >
-            {PERIODS.map((p) => (
-              <ToggleButton key={p.value} value={p.value} sx={{ px: 2 }}>
-                {p.label}
+          {/* Controls */}
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            {/* Chart Type Toggle */}
+            <ToggleButtonGroup
+              value={chartType}
+              exclusive
+              onChange={(_, val) => { if (val) setChartType(val); }}
+              size="small"
+            >
+              <ToggleButton value="line" sx={{ px: 1.5 }}>
+                <ShowChartIcon sx={{ fontSize: 18, mr: 0.5 }} />
+                Line
               </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+              <ToggleButton value="candlestick" sx={{ px: 1.5 }}>
+                <CandlestickChartIcon sx={{ fontSize: 18, mr: 0.5 }} />
+                Candle
+              </ToggleButton>
+            </ToggleButtonGroup>
+
+            {/* Period Selector */}
+            <ToggleButtonGroup
+              value={period}
+              exclusive
+              onChange={(_, val) => { if (val) setPeriod(val); }}
+              size="small"
+            >
+              {PERIODS.map((p) => (
+                <ToggleButton key={p.value} value={p.value} sx={{ px: 2 }}>
+                  {p.label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </Box>
         </Box>
 
         {/* Error */}
@@ -249,120 +374,18 @@ export default function StockChart({ symbol }: { symbol: string }) {
         {loading ? (
           <Skeleton
             variant="rounded"
-            height={320}
+            height={400}
             sx={{ borderRadius: 2, bgcolor: "rgba(255,255,255,0.04)" }}
           />
         ) : stockInfo && stockInfo.data.length > 0 ? (
-          <>
-            <Box sx={{ height: 320, width: "100%", mt: 1 }}>
-              <ResponsiveContainer>
-                <AreaChart
-                  data={stockInfo.data}
-                  margin={{ top: 5, right: 5, left: 0, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id={gradientId}
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="0%"
-                        stopColor={accentColor}
-                        stopOpacity={0.3}
-                      />
-                      <stop
-                        offset="95%"
-                        stopColor={accentColor}
-                        stopOpacity={0}
-                      />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="date"
-                    stroke="#4A4E54"
-                    tick={{ fill: "#9AA0A6", fontSize: 11 }}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                    tickFormatter={(val: string) => {
-                      const d = new Date(val);
-                      return `${d.getDate()}/${d.getMonth() + 1}`;
-                    }}
-                  />
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    stroke="#4A4E54"
-                    tick={{ fill: "#9AA0A6", fontSize: 11 }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={70}
-                    tickFormatter={(val: number) => `$${val.toFixed(0)}`}
-                  />
-                  <Tooltip
-                    content={
-                      <CustomTooltip currency={stockInfo.currency} />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="close"
-                    stroke={accentColor}
-                    strokeWidth={2.5}
-                    fill={`url(#${gradientId})`}
-                    dot={false}
-                    activeDot={{
-                      r: 5,
-                      fill: accentColor,
-                      stroke: "#121829",
-                      strokeWidth: 2,
-                    }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </Box>
-
-            {/* Volume Bar Chart */}
-            <Box sx={{ height: 80, width: "100%", mt: 1 }}>
-              <ResponsiveContainer>
-                <BarChart
-                  data={stockInfo.data}
-                  margin={{ top: 0, right: 5, left: 0, bottom: 0 }}
-                >
-                  <XAxis dataKey="date" hide />
-                  <YAxis hide />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload?.length) return null;
-                      const d = payload[0].payload as StockDataPoint;
-                      return (
-                        <Box
-                          sx={{
-                            background: "rgba(18, 24, 41, 0.95)",
-                            border: "1px solid rgba(108, 99, 255, 0.3)",
-                            borderRadius: 1,
-                            px: 1,
-                            py: 0.5,
-                          }}
-                        >
-                          <Typography variant="caption">
-                            Vol: {formatVolume(d.volume)}
-                          </Typography>
-                        </Box>
-                      );
-                    }}
-                  />
-                  <Bar
-                    dataKey="volume"
-                    fill="rgba(108, 99, 255, 0.25)"
-                    radius={[2, 2, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </Box>
-          </>
+          <Box
+            ref={chartContainerRef}
+            sx={{
+              width: "100%",
+              height: 400,
+              mt: 1,
+            }}
+          />
         ) : null}
       </CardContent>
     </Card>
