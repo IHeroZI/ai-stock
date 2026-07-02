@@ -10,9 +10,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "StockPulse — AI Stock Dashboard",
+  title: "AI Stock Dashboard",
   description:
-    "Real-time stock dashboard powered by yfinance. Track prices, charts, and market trends.",
+    "Real-time stock dashboard. Track prices, charts.",
 };
 
 export default function RootLayout({

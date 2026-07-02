@@ -13,7 +13,7 @@ import {
   Grid,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import ShowChartIcon from "@mui/icons-material/ShowChart";
+import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import StockChart from "./components/StockChart";
 import StockCard from "./components/StockCard";
 
@@ -35,7 +35,7 @@ export default function Home() {
       {/* App Bar */}
       <AppBar position="sticky" elevation={0}>
         <Toolbar sx={{ gap: 2 }}>
-          <ShowChartIcon sx={{ color: "primary.main", fontSize: 28 }} />
+          <QueryStatsIcon sx={{ color: "primary.main", fontSize: 28 }} />
           <Typography
             variant="h6"
             sx={{
@@ -47,7 +47,7 @@ export default function Home() {
               mr: 2,
             }}
           >
-            StockPulse
+            Stock-Dashboard
           </Typography>
 
           <TextField
