@@ -11,9 +11,16 @@ import {
   InputAdornment,
   IconButton,
   Grid,
+  Card,
+  CardContent,
+  Stack,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import QueryStatsIcon from '@mui/icons-material/QueryStats';
+import QueryStatsIcon from "@mui/icons-material/QueryStats";
+import SchoolIcon from "@mui/icons-material/School";
+import PaletteIcon from "@mui/icons-material/Palette";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import Link from "next/link";
 import StockChart from "./components/StockChart";
 import StockCard from "./components/StockCard";
 
@@ -118,6 +125,119 @@ export default function Home() {
 
         {/* Main Chart */}
         <StockChart symbol={selectedSymbol} />
+
+        {/* ======================== */}
+        {/* Navigation to Learning Pages */}
+        {/* ======================== */}
+        <Typography
+          variant="subtitle2"
+          sx={{
+            color: "text.secondary",
+            mt: 5,
+            mb: 2,
+            textTransform: "uppercase",
+            letterSpacing: "0.08em",
+            fontWeight: 600,
+          }}
+        >
+          📚 Learning Pages
+        </Typography>
+
+        <Grid container spacing={2.5}>
+          {/* MobX Learning */}
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <Card
+              component={Link}
+              href="/learn-mobx"
+              sx={{
+                display: "block",
+                textDecoration: "none",
+                background:
+                  "linear-gradient(135deg, rgba(108,99,255,0.12), rgba(0,217,166,0.06))",
+                border: "1px solid rgba(108,99,255,0.2)",
+                transition: "all 0.3s ease",
+                cursor: "pointer",
+                "&:hover": {
+                  transform: "translateY(-4px)",
+                  boxShadow: "0 12px 40px rgba(108,99,255,0.2)",
+                  border: "1px solid rgba(108,99,255,0.4)",
+                },
+              }}
+            >
+              <CardContent sx={{ p: 3 }}>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <Stack direction="row" sx={{ alignItems: "center" }} spacing={2}>
+                    <SchoolIcon
+                      sx={{ color: "primary.main", fontSize: 32 }}
+                    />
+                    <Box>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        📘 Learn MobX
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                      >
+                        Counter & Todo — observable, action, computed
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <ArrowForwardIcon sx={{ color: "text.secondary" }} />
+                </Stack>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* MUI Showcase */}
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <Card
+              component={Link}
+              href="/mui-showcase"
+              sx={{
+                display: "block",
+                textDecoration: "none",
+                background:
+                  "linear-gradient(135deg, rgba(0,217,166,0.12), rgba(108,99,255,0.06))",
+                border: "1px solid rgba(0,217,166,0.2)",
+                transition: "all 0.3s ease",
+                cursor: "pointer",
+                "&:hover": {
+                  transform: "translateY(-4px)",
+                  boxShadow: "0 12px 40px rgba(0,217,166,0.2)",
+                  border: "1px solid rgba(0,217,166,0.4)",
+                },
+              }}
+            >
+              <CardContent sx={{ p: 3 }}>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <Stack direction="row" sx={{ alignItems: "center" }} spacing={2}>
+                    <PaletteIcon
+                      sx={{ color: "secondary.main", fontSize: 32 }}
+                    />
+                    <Box>
+                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        🎨 MUI Components
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                      >
+                        styled() override — DataCard & ActionButton
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <ArrowForwardIcon sx={{ color: "text.secondary" }} />
+                </Stack>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
       </Container>
     </Box>
   );

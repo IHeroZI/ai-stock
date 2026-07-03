@@ -2,6 +2,7 @@
 
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
+import { ComponentOverrides } from "@/theme/overrides";
 
 const darkTheme = createTheme({
   palette: {
@@ -101,6 +102,7 @@ const darkTheme = createTheme({
         },
       },
     },
+    ...ComponentOverrides,
   },
 });
 
@@ -115,4 +117,11 @@ export default function ThemeRegistry({
       {children}
     </ThemeProvider>
   );
+}
+
+declare module '@mui/material/ToggleButton' {
+  interface ToggleButtonPropsColorOverrides {
+    modern: true;
+    retro: true;
+  }
 }
